@@ -22,8 +22,8 @@ Escolhemos a Glamour porque fomos nós que desenvolvemos a loja. Conhecemos as r
 
 | Funcionalidade | Spec | Testes |
 | --- | --- | --- |
-| F1: Cadastro e login de cliente | `cypress/e2e/conta.cy.js` | CT01 a CT05 |
-| F2: Carrinho e frete | `cypress/e2e/carrinho.cy.js` | CT06 a CT11 |
+| F1: Cadastro e login de cliente | `cypress/e2e/conta.cy.js` | CT01 a CT05, CT12 a CT16 |
+| F2: Carrinho e frete | `cypress/e2e/carrinho.cy.js` | CT06 a CT11, CT17 a CT21 |
 
 ## Regras de negócio
 
@@ -53,7 +53,7 @@ As regras vêm do código da loja (`ContaController`, configuração do Identity
 | RN13 | Subtotal a partir de R$ 150 mostra "Você ganhou frete grátis!" |
 | RN14 | No checkout, a entrega em Cacimba de Dentro/PB custa R$ 4,99 abaixo de R$ 150; retirada na loja é grátis; fora da área, o cliente combina a entrega com a loja |
 
-RN04, RN07 e RN14 ficaram fora da automação. RN04 foi verificada manualmente (ver [Bugs encontrados](#bugs-encontrados)). RN07 bloquearia a conta usada nos testes. RN14 pertence ao checkout, que não faz parte das duas funcionalidades escolhidas.
+RN07 e RN14 ficaram fora da automação. RN07 bloquearia a conta usada nos testes. RN14 pertence ao checkout, que não faz parte das duas funcionalidades escolhidas; o CT21 só confere que o checkout exige login.
 
 ## Casos de teste
 
@@ -72,8 +72,18 @@ Cada caso é um bloco `it`. Os cadastros usam um e-mail novo a cada execução (
 | CT09 | Carrinho | Remover item | Adicionar Black Opium e clicar em Remover | Item some, aparece "Seu carrinho está vazio." e o contador some | RN11 |
 | CT10 | Carrinho | Frete grátis | Bombshell (R$ 159,90 na promoção, o item mais barato acima do limite) | "Você ganhou frete grátis!" | RN13 |
 | CT11 | Carrinho | Falta para frete grátis | Miniatura La Vie Est Belle (R$ 89,90) | "Faltam R$ 60,10 para frete grátis!" | RN12 |
+| CT12 | Cadastro | Senha curta | Campo de senha com `minlength="8"`; depois, sem o `minlength`, senha `Teste12` (7 caracteres) | O campo exige 8 caracteres e o servidor também recusa a senha, sem criar a conta | RN03 |
+| CT13 | Cadastro | E-mail repetido | Cadastrar um e-mail e tentar cadastrá-lo de novo | Erro de e-mail já usado e continua em `/conta/registrar` | RN04 |
+| CT14 | Conta | Perfil | Cadastrar, abrir o perfil e trocar o nome para `Cliente Renomeado` | Perfil mostra nome e e-mail do cadastro; depois "Perfil atualizado." com o nome novo | RN01 |
+| CT15 | Conta | Sair | Cadastrar e clicar em Sair | Volta para a home deslogado; `/conta/perfil` passa a pedir login | RN05 |
+| CT16 | Login | Área restrita | Abrir `/conta/perfil` deslogado e entrar com a conta do `before` | Redireciona para o login com `returnUrl` e, após entrar, volta ao perfil | RN05 |
+| CT17 | Carrinho | Frete grátis pela quantidade | Miniatura (R$ 89,90) e clicar em + | Subtotal R$ 179,80 e "Você ganhou frete grátis!" no lugar do "Faltam…" | RN10, RN13 |
+| CT18 | Carrinho | Mesmo produto duas vezes | Adicionar Black Opium duas vezes | Uma linha só, quantidade `2`, contador `2` e total R$ 919,80 | RN08, RN10 |
+| CT19 | Carrinho | Produtos diferentes | Black Opium + Miniatura | Dois itens e subtotal R$ 549,80 | RN10 |
+| CT20 | Carrinho | Diminuir até zero | Black Opium com quantidade 1 e clicar em − | Item sai e aparece "Seu carrinho está vazio." | RN11 |
+| CT21 | Carrinho | Finalizar sem login | Adicionar Black Opium e clicar em Finalizar Pedido | Redireciona para `/conta/login` com `returnUrl=/checkout` | RN14 |
 
-Resultado da última execução de `npm run cy:run`: **11 passing**.
+Resultado da última execução: **21 passing** (11 em `carrinho.cy.js` e 10 em `conta.cy.js`).
 
 ## Bugs encontrados
 
@@ -98,8 +108,8 @@ O CT03 aceita tanto a mensagem atual em inglês quanto uma futura tradução (`/
 glamour-cypress/
 ├── cypress/
 │   ├── e2e/
-│   │   ├── conta.cy.js          # CT01–CT05
-│   │   └── carrinho.cy.js       # CT06–CT11
+│   │   ├── conta.cy.js          # CT01–CT05, CT12–CT16
+│   │   └── carrinho.cy.js       # CT06–CT11, CT17–CT21
 │   ├── fixtures/
 │   │   └── produtos.json        # slugs e preços dos produtos usados
 │   └── support/
@@ -161,8 +171,8 @@ ELECTRON_EXTRA_LAUNCH_ARGS=--ozone-platform=x11 npx cypress run
 
 ### Cuidados
 
-- **Limite de login:** a loja aceita 10 tentativas de login a cada 5 minutos, somando todos os usuários. Cada execução completa gasta 2, então evite rodar a suíte mais de 5 vezes em 5 minutos.
-- **Contas de teste:** cada execução cria 3 contas `@teste.com` no banco local.
+- **Limite de login:** a loja aceita 10 tentativas de login a cada 5 minutos, somando todos os usuários. Cada execução completa gasta 3 (CT04, CT05 e CT16), então evite rodar a suíte mais de 3 vezes em 5 minutos.
+- **Contas de teste:** cada execução cria 6 contas `@teste.com` no banco local.
 - **Isolamento:** o carrinho fica no Redis, ligado ao cookie de sessão. O Cypress limpa os cookies entre os testes, então cada `it` começa com o carrinho vazio.
 
 ## Boas práticas adotadas
