@@ -88,5 +88,78 @@ describe('Carrinho e frete', () => {
         .should('match', new RegExp(`Faltam ${falta.source} para frete grátis!`))
       cy.get('[data-cy="frete-gratis"]').should('not.exist')
     })
+
+    it('CT17 - deve liberar o frete grátis quando a quantidade leva o subtotal a R$ 150', () => {
+      // 1 miniatura = R$ 89,90 (abaixo do limite); 2 = R$ 179,80 (acima)
+      const { slug, preco } = produtos.miniatura
+
+      cy.adicionarAoCarrinho(slug)
+      cy.get('[data-cy="link-carrinho"]').click()
+      cy.get('[data-cy="frete-falta"]').should('be.visible')
+
+      cy.get('[data-cy="item-mais"]').click()
+
+      cy.get('[data-cy="carrinho-subtotal"]').invoke('text').should('match', moeda(preco * 2))
+      cy.get('[data-cy="frete-gratis"]').should('be.visible').and('contain.text', 'Você ganhou frete grátis!')
+      cy.get('[data-cy="frete-falta"]').should('not.exist')
+    })
+  })
+
+  context('Mais de um item', () => {
+    it('CT18 - deve somar a quantidade ao adicionar o mesmo produto de novo', () => {
+      const { slug, preco } = produtos.blackOpium
+
+      cy.adicionarAoCarrinho(slug)
+      cy.adicionarAoCarrinho(slug).its('response.body.quantidade').should('eq', 2)
+      cy.get('#badge-carrinho').should('have.text', '2')
+
+      cy.get('[data-cy="link-carrinho"]').click()
+
+      // Continua sendo uma linha só, agora com 2 unidades
+      cy.get('[data-cy="carrinho-item"]').should('have.length', 1)
+      cy.get('[data-cy="item-quantidade"]').should('have.text', '2')
+      cy.get('[data-cy="item-total"]').invoke('text').should('match', moeda(preco * 2))
+    })
+
+    it('CT19 - deve somar produtos diferentes no subtotal', () => {
+      const opium = produtos.blackOpium
+      const miniatura = produtos.miniatura
+
+      cy.adicionarAoCarrinho(opium.slug)
+      cy.adicionarAoCarrinho(miniatura.slug)
+      cy.get('#badge-carrinho').should('have.text', '2')
+
+      cy.get('[data-cy="link-carrinho"]').click()
+
+      cy.get('[data-cy="carrinho-item"]').should('have.length', 2)
+      cy.get('[data-cy="item-nome"]').then(($nomes) => {
+        const nomes = [...$nomes].map((el) => el.innerText.trim())
+        expect(nomes).to.have.members([opium.nome, miniatura.nome])
+      })
+      cy.get('[data-cy="carrinho-subtotal"]').invoke('text').should('match', moeda(opium.preco + miniatura.preco))
+    })
+
+    it('CT20 - deve tirar o item do carrinho ao diminuir a quantidade de 1 para 0', () => {
+      cy.adicionarAoCarrinho(produtos.blackOpium.slug)
+      cy.get('[data-cy="link-carrinho"]').click()
+      cy.get('[data-cy="item-quantidade"]').should('have.text', '1')
+
+      cy.get('[data-cy="item-menos"]').click()
+
+      cy.get('[data-cy="carrinho-item"]').should('not.exist')
+      cy.get('[data-cy="carrinho-vazio"]').should('be.visible').and('contain.text', 'Seu carrinho está vazio.')
+    })
+  })
+
+  context('Finalizar pedido', () => {
+    it('CT21 - deve pedir login ao finalizar o pedido sem estar logado', () => {
+      cy.adicionarAoCarrinho(produtos.blackOpium.slug)
+      cy.get('[data-cy="link-carrinho"]').click()
+
+      cy.get('a[href="/checkout"]').click()
+
+      cy.location('pathname').should('eq', '/conta/login')
+      cy.location('search').should('match', /returnUrl=%2Fcheckout/i)
+    })
   })
 })
